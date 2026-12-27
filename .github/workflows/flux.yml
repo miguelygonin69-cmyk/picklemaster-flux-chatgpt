@@ -1,0 +1,29 @@
+name: Flux ChatGPT
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: flux
+  cancel-in-progress: false
+jobs:
+  maj:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lire le flux sur la boutique
+        run: curl -fsS --retry 3 --retry-delay 30 --retry-all-errors -A "PickleMaster-FluxChatGPT/1.0" "https://picklemaster.fr/collections/all?view=chatgpt" -o nouveau.csv
+      - name: Contrôler le flux
+        run: python3 -I verifier_flux.py nouveau.csv --min 200
+      - name: Publier
+        run: |
+          mv nouveau.csv flux-chatgpt.csv
+          date -u +%Y-%m-%d > derniere-verification.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add flux-chatgpt.csv derniere-verification.txt
+          git diff --cached --quiet || git commit -m "Flux du $(date -u +%Y-%m-%d)"
+          git push
